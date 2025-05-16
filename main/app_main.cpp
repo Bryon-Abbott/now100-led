@@ -25,6 +25,7 @@ void app_main(void)
     ESP_LOGI(TAG, "app_main(): Starting app_main() ... ");
     CtlLed ctlLed; 
     ctlLed.ctlled_init(); 
+    ctlLed.ctlled_configure(); 
     ctlLed.ctlled_cmdloop();
     ESP_LOGI(TAG, "app_main(): Ending app_main() ... ");
 }
