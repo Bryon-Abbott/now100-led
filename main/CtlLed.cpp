@@ -37,7 +37,7 @@ esp_err_t CtlLed::ctlled_init()
     ctlPtr->setCtlMgrPtr(mCtlMgrPtr); 
 
     ESP_LOGI(TAG, "ctlled_init(): Initiate connect sequence ... Mac(" MACSTR ")", MAC2STR(ctlPtr->mMacAddr)); 
-    mCtlPtr->ctl_connect(); 
+    mCtlPtr->reqConnect(); 
 
     // Connect Message Loop  - 10 Mins
     // vTaskDelay(1000 / portTICK_PERIOD_MS);
