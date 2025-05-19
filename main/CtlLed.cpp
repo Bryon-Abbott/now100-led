@@ -86,6 +86,13 @@ esp_err_t CtlLed::ctlled_cmdloop()
     } else {
         ESP_LOGI(TAG, "ctlled_cmdloop(): Local Led is %s", ledPtr->getName().c_str()); 
     }
+    devPtr = mCtlMgrPtr->getDevice(1); // GetRemote Controller 1
+    std::shared_ptr<Ctl> toCtlPtr = dynamic_pointer_cast<Ctl>(devPtr);  
+    if (toCtlPtr == nullptr) {
+        ESP_LOGE(TAG, "ctlled_cmdloop(): Remote Controller is NULL"); 
+        return ESP_FAIL;
+    }    
+    mCtlPtr->reqRemoteDevices(*toCtlPtr); 
 
     AATCommandMessage__LedData cmdMsgLedData = AAT__COMMAND_MESSAGE__LED_DATA__INIT;
     cmdMsgLedData.ledname = (char *)ledPtr->getName().c_str();
