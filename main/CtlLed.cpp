@@ -61,38 +61,48 @@ esp_err_t CtlLed::ctlled_configure() {
 
     for (int i=0; i < LEDCOUNT; i++) 
     {
-        ESP_LOGI(TAG, "ledbut_configure(): Create Led Name(%s) Pin(%d)", ledArray[i].c_str(), pinArray[i]);
         std::shared_ptr<Led> ledPtr = std::make_shared<Led>(ledArray[i], LEDVER); 
         mCtlMgrPtr->addDevice(ledPtr);
-        ledPtr->mLocIndex = mCtlMgrPtr->getDevCount()-1; 
+        ledPtr->mLocCtlIndex = mCtlPtr->mLocCtlIndex; 
+        ledPtr->mLocDevIndex = mCtlMgrPtr->getDevCount()-1; 
         ledPtr->mPinNum = pinArray[i]; 
         ledPtr->mVersion = LEDVER;
         ledPtr->mStatus = 99;  // ToDo: Remove this.
+        ESP_LOGI(TAG, "ledbut_configure(): Create Led Name(%s) Pin(%d) Loc(%d/%d) Rmt(%d/%d)", 
+            ledArray[i].c_str(), pinArray[i], 
+            ledPtr->mLocCtlIndex, ledPtr->mLocDevIndex, 
+            ledPtr->mRmtCtlIndex, ledPtr->mRmtDevIndex
+        );
     }
-
-    mCtlMgrPtr->printDevices(); 
-
     ESP_LOGI(TAG, "ledbut_configure(): Configure Complete... ");
     return(ESP_OK);
 }
-
+/*
+ * 
+ */
 esp_err_t CtlLed::ctlled_cmdloop()
 {
-    std::shared_ptr<Device> devPtr = mCtlMgrPtr->getDevice(2); // Get Local Controller @ 0
+    mCtlMgrPtr->printDevices(); 
+
+    std::shared_ptr<Device> devPtr = mCtlMgrPtr->getDevice(1); // Get Local Controller @ 0
     std::shared_ptr<Led> ledPtr = dynamic_pointer_cast<Led>(devPtr);  
     if (ledPtr == nullptr) {
         ESP_LOGE(TAG, "ctlled_cmdloop(): Local Led is NULL"); 
         return ESP_FAIL;
     } else {
-        ESP_LOGI(TAG, "ctlled_cmdloop(): Local Led is %s", ledPtr->getName().c_str()); 
+        ESP_LOGI(TAG, "ctlled_cmdloop(): Local Led is %s, Loc(%d/%d) Rmt(%d/%d)", 
+            ledPtr->getName().c_str(), 
+            ledPtr->mLocCtlIndex, ledPtr->mLocDevIndex, 
+            ledPtr->mRmtCtlIndex, ledPtr->mRmtDevIndex
+        ); 
     }
-    devPtr = mCtlMgrPtr->getDevice(1); // GetRemote Controller 1
+    devPtr = mCtlMgrPtr->getDevice(2); // GetRemote Controller 1
     std::shared_ptr<Ctl> toCtlPtr = dynamic_pointer_cast<Ctl>(devPtr);  
     if (toCtlPtr == nullptr) {
         ESP_LOGE(TAG, "ctlled_cmdloop(): Remote Controller is NULL"); 
         return ESP_FAIL;
     }    
-    mCtlPtr->reqRemoteDevices(*toCtlPtr); 
+    toCtlPtr->reqRemoteDevices(); 
 
     AATCommandMessage__LedData cmdMsgLedData = AAT__COMMAND_MESSAGE__LED_DATA__INIT;
     cmdMsgLedData.ledname = (char *)ledPtr->getName().c_str();
@@ -104,8 +114,8 @@ esp_err_t CtlLed::ctlled_cmdloop()
     cmdMsg.devtype = AAT__COMMAND_MESSAGE__DEVICE_TYPE__LED;
     cmdMsg.todevindex = NULLDEV;
     cmdMsg.toctlindex = NULLDEV;
-    cmdMsg.fromdevindex = ledPtr->mLocIndex;
-    cmdMsg.fromctlindex = ledPtr->mLocIndex;
+    cmdMsg.fromdevindex = ledPtr->mLocDevIndex;
+    cmdMsg.fromctlindex = ledPtr->mLocCtlIndex;
 
     cmdMsg.cmdnum = AAT__COMMAND_MESSAGE__COMMAND_NUMBER__CONFIG; 
     cmdMsg.command_data_case = AAT__COMMAND_MESSAGE__COMMAND_DATA_LED_DATA;
@@ -115,8 +125,6 @@ esp_err_t CtlLed::ctlled_cmdloop()
     cmdMsg.cmdnum = AAT__COMMAND_MESSAGE__COMMAND_NUMBER__ON; 
     cmdMsgLedData.ledblinktype = BLINK_ON;
     ledPtr->processCommand(&cmdMsg); 
-
-    mCtlMgrPtr->printDevices(); 
 
     ESP_LOGI(TAG, "ctlled_cmdloop(): Looping ... (infinate)");
     while (1) {
