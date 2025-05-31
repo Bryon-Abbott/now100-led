@@ -12,7 +12,7 @@
 
 #ifdef __cpp_exceptions
 namespace aat {
-static const char *TAG = "CtlLed";
+static const char *TAG = "CTLLED";
 static const int VERSION = 1.0; 
 
 CtlLed::CtlLed() 
@@ -36,19 +36,6 @@ esp_err_t CtlLed::ctlled_init()
     }
     ctlPtr->setCtlMgrPtr(mCtlMgrPtr); 
 
-    ESP_LOGI(TAG, "ctlled_init(): Initiate connect sequence ... Mac(" MACSTR ")", MAC2STR(ctlPtr->mMacAddr)); 
-    mCtlPtr->reqConnect(); 
-
-    // Connect Message Loop  - 10 Mins
-    // vTaskDelay(1000 / portTICK_PERIOD_MS);
-    ESP_LOGI(TAG, "ctlled_init(): Waiting for connect ... "); 
-    for (int i=0; i<600; i++) {
-        vTaskDelay(1000 / portTICK_PERIOD_MS);
-        if (mCtlMgrPtr->isConnected()) break; 
-    }
-    ESP_LOGI(TAG, "ctlled_init(): Connected or exceeded wait time. IsConnected: %s ", 
-        mCtlMgrPtr->isConnected() ? "true" : "false"); 
-    
     ESP_LOGI(TAG, "ctlled_init(): Init Complete... ");
     return(ESP_OK);
 }
@@ -78,10 +65,22 @@ esp_err_t CtlLed::ctlled_configure() {
     return(ESP_OK);
 }
 /*
- * 
+ * Connect and Loop thru commands. 
  */
 esp_err_t CtlLed::ctlled_cmdloop()
 {
+    ESP_LOGI(TAG, "ctlled_cmdloop(): Initiate connect sequence ... Mac(" MACSTR ")", MAC2STR(mCtlPtr->mMacAddr)); 
+    ESP_LOGI(TAG, "ctlled_cmdloop(): Waiting for connect ... "); 
+    vTaskDelay(1000 / portTICK_PERIOD_MS);
+    mCtlPtr->reqConnect(); 
+    // Connect Message Loop  - 10 Mins
+    for (int i=0; i<600; i++) {
+        vTaskDelay(1000 / portTICK_PERIOD_MS);
+        if (mCtlMgrPtr->isConnected()) break; 
+    }
+    ESP_LOGI(TAG, "ctlled_cmdloop(): Connected or exceeded wait time. IsConnected: %s ", 
+        mCtlMgrPtr->isConnected() ? "true" : "false"); 
+    
     mCtlMgrPtr->printDevices(); 
 
     std::shared_ptr<Device> devPtr = mCtlMgrPtr->getDevice(1); // Get Local Controller @ 0
@@ -99,7 +98,7 @@ esp_err_t CtlLed::ctlled_cmdloop()
     devPtr = mCtlMgrPtr->getDevice(2); // GetRemote Controller 1
     std::shared_ptr<Ctl> toCtlPtr = dynamic_pointer_cast<Ctl>(devPtr);  
     if (toCtlPtr == nullptr) {
-        ESP_LOGE(TAG, "ctlled_cmdloop(): Remote Controller is NULL"); 
+        ESP_LOGE(TAG, "ctlled_cmdloop(): Remote Controller is NULL?"); 
         return ESP_FAIL;
     }    
     toCtlPtr->reqRemoteDevices(); 
@@ -120,11 +119,11 @@ esp_err_t CtlLed::ctlled_cmdloop()
     cmdMsg.cmdnum = AAT__COMMAND_MESSAGE__COMMAND_NUMBER__CONFIG; 
     cmdMsg.command_data_case = AAT__COMMAND_MESSAGE__COMMAND_DATA_LED_DATA;
     cmdMsg.leddata = &cmdMsgLedData; 
-    ledPtr->processCommand(&cmdMsg); 
+    ledPtr->processCommand(cmdMsg); 
 
     cmdMsg.cmdnum = AAT__COMMAND_MESSAGE__COMMAND_NUMBER__ON; 
     cmdMsgLedData.ledblinktype = BLINK_ON;
-    ledPtr->processCommand(&cmdMsg); 
+    ledPtr->processCommand(cmdMsg); 
 
     ESP_LOGI(TAG, "ctlled_cmdloop(): Looping ... (infinate)");
     while (1) {
@@ -133,18 +132,18 @@ esp_err_t CtlLed::ctlled_cmdloop()
             cmdMsg.cmdnum = AAT__COMMAND_MESSAGE__COMMAND_NUMBER__ON; 
             // cmdMsgLedData.ledblinktype = BLINK_DOUBLE;
             cmdMsgLedData.ledblinktype = i;
-            ledPtr->processCommand(&cmdMsg); 
+            ledPtr->processCommand(cmdMsg); 
             // led_indicator_start(aa_led_handle, i);
             ESP_LOGI(TAG, "start blink: %d", i);
             vTaskDelay(5000 / portTICK_PERIOD_MS);
             cmdMsg.cmdnum = AAT__COMMAND_MESSAGE__COMMAND_NUMBER__OFF; 
             // cmdMsgLedData.ledblinktype = BLINK_OFF;
             cmdMsgLedData.ledblinktype = i;
-            ledPtr->processCommand(&cmdMsg); 
+            ledPtr->processCommand(cmdMsg); 
             // led_indicator_stop(aa_led_handle, i);
             cmdMsg.cmdnum = AAT__COMMAND_MESSAGE__COMMAND_NUMBER__OFF; 
             cmdMsgLedData.ledblinktype = BLINK_OFF;
-            ledPtr->processCommand(&cmdMsg); 
+            ledPtr->processCommand(cmdMsg); 
             ESP_LOGI(TAG, "stop blink: %d", i);
             vTaskDelay(1000 / portTICK_PERIOD_MS);
         }
