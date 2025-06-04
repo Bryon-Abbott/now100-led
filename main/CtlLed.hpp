@@ -42,7 +42,7 @@ private:
     // Led mLed001 = Led("LED001", LEDVER);
 
     // std::shared_ptr<Ctl> mCtlPtr    = std::make_shared<Ctl>("CTLLED", esp_random(), CTLVER, 0); 
-    std::shared_ptr<Ctl> mCtlPtr    = std::make_shared<Ctl>(CONFIG_AATCTL_NAME, 2222222222, CTLVER, 0); 
+    std::shared_ptr<Ctl> mCtlPtr    = std::make_shared<Ctl>(CONFIG_AATCTL_NAME, 22222, CTLVER, 0); 
     std::shared_ptr<CtlMgr> mCtlMgrPtr = std::make_shared<CtlMgr>(mCtlPtr);
     // std::shared_ptr<CtlMgr> mCtlMgrPtr = std::make_shared<CtlMgr>(CtlMgr(mCtlPtr));
     // std::shared_ptr<Led> mLedPtr    = std::make_shared<Led>("LED001", LEDVER); 

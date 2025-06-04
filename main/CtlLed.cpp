@@ -51,7 +51,7 @@ esp_err_t CtlLed::ctlled_configure() {
         std::shared_ptr<Led> ledPtr = std::make_shared<Led>(ledArray[i], LEDVER); 
         mCtlMgrPtr->addDevice(ledPtr);
         ledPtr->mLocCtlIndex = mCtlPtr->mLocCtlIndex; 
-        ledPtr->mLocDevIndex = mCtlMgrPtr->getDevCount()-1; 
+        ledPtr->mLocDevIndex = mCtlMgrPtr->getDeviceCount()-1; 
         ledPtr->mPinNum = pinArray[i]; 
         ledPtr->mVersion = LEDVER;
         ledPtr->mStatus = 99;  // ToDo: Remove this.
@@ -101,7 +101,9 @@ esp_err_t CtlLed::ctlled_cmdloop()
         ESP_LOGE(TAG, "ctlled_cmdloop(): Remote Controller is NULL?"); 
         return ESP_FAIL;
     }    
-    toCtlPtr->reqRemoteDevices(); 
+    toCtlPtr->requestDevices(); 
+    vTaskDelay(1000 / portTICK_PERIOD_MS);  // Wait a second 
+    mCtlMgrPtr->printDevices(); 
 
     AATCommandMessage__LedData cmdMsgLedData = AAT__COMMAND_MESSAGE__LED_DATA__INIT;
     cmdMsgLedData.ledname = (char *)ledPtr->getName().c_str();
@@ -127,24 +129,23 @@ esp_err_t CtlLed::ctlled_cmdloop()
 
     ESP_LOGI(TAG, "ctlled_cmdloop(): Looping ... (infinate)");
     while (1) {
-//        for (int i = 0; i < BLINK_MAX; i++) {
         for (int i = BLINK_SLOW; i <= BLINK_FAST; i++) {
-            cmdMsg.cmdnum = AAT__COMMAND_MESSAGE__COMMAND_NUMBER__ON; 
-            // cmdMsgLedData.ledblinktype = BLINK_DOUBLE;
-            cmdMsgLedData.ledblinktype = i;
-            ledPtr->processCommand(cmdMsg); 
-            // led_indicator_start(aa_led_handle, i);
-            ESP_LOGI(TAG, "start blink: %d", i);
-            vTaskDelay(5000 / portTICK_PERIOD_MS);
-            cmdMsg.cmdnum = AAT__COMMAND_MESSAGE__COMMAND_NUMBER__OFF; 
+            // cmdMsg.cmdnum = AAT__COMMAND_MESSAGE__COMMAND_NUMBER__ON; 
+            // // cmdMsgLedData.ledblinktype = BLINK_DOUBLE;
+            // cmdMsgLedData.ledblinktype = i;
+            // ledPtr->processCommand(cmdMsg); 
+            // // led_indicator_start(aa_led_handle, i);
+            // ESP_LOGI(TAG, "start blink: %d", i);
+            // vTaskDelay(5000 / portTICK_PERIOD_MS);
+            // cmdMsg.cmdnum = AAT__COMMAND_MESSAGE__COMMAND_NUMBER__OFF; 
+            // // cmdMsgLedData.ledblinktype = BLINK_OFF;
+            // cmdMsgLedData.ledblinktype = i;
+            // ledPtr->processCommand(cmdMsg); 
+            // // led_indicator_stop(aa_led_handle, i);
+            // cmdMsg.cmdnum = AAT__COMMAND_MESSAGE__COMMAND_NUMBER__OFF; 
             // cmdMsgLedData.ledblinktype = BLINK_OFF;
-            cmdMsgLedData.ledblinktype = i;
-            ledPtr->processCommand(cmdMsg); 
-            // led_indicator_stop(aa_led_handle, i);
-            cmdMsg.cmdnum = AAT__COMMAND_MESSAGE__COMMAND_NUMBER__OFF; 
-            cmdMsgLedData.ledblinktype = BLINK_OFF;
-            ledPtr->processCommand(cmdMsg); 
-            ESP_LOGI(TAG, "stop blink: %d", i);
+            // ledPtr->processCommand(cmdMsg); 
+            // ESP_LOGI(TAG, "stop blink: %d", i);
             vTaskDelay(1000 / portTICK_PERIOD_MS);
         }
     }
