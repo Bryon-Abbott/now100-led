@@ -127,22 +127,28 @@ esp_err_t CtlLed::ctlled_cmdloop()
     cmdMsgLedData.ledblinktype = BLINK_ON;
     AATCommandMessage cmdMsg = AAT__COMMAND_MESSAGE__INIT;
     cmdMsg.devtype = AAT__COMMAND_MESSAGE__DEVICE_TYPE__LED;
-    cmdMsg.todevindex = NULLDEV;
-    cmdMsg.toctlindex = NULLDEV;
-    cmdMsg.fromdevindex = ledPtr->mLocDevIndex;
-    cmdMsg.fromctlindex = ledPtr->mLocCtlIndex;
+    cmdMsg.todevindex = ledPtr->mLocDevIndex;
+    cmdMsg.toctlindex = ledPtr->mLocCtlIndex;
+    cmdMsg.fromdevindex = NULLDEV;
+    cmdMsg.fromctlindex = NULLDEV;
 
     // Config Local and Remote LED
+    cmdMsg.seqnum = 0; 
     cmdMsg.cmdnum = AAT__COMMAND_MESSAGE__COMMAND_NUMBER__CONFIG; 
     cmdMsg.command_data_case = AAT__COMMAND_MESSAGE__COMMAND_DATA_LED_DATA;
     cmdMsg.leddata = &cmdMsgLedData; 
     ledPtr->processCommand(cmdMsg); 
+    cmdMsg.seqnum = 0; 
     rmtLedPtr->processCommand(cmdMsg); 
 
     // Check Status of Local and Remote LED
     cmdMsg.cmdnum = AAT__COMMAND_MESSAGE__COMMAND_NUMBER__GETSTATUS; 
     cmdMsg.command_data_case = AAT__COMMAND_MESSAGE__COMMAND_DATA_LED_DATA;
     // cmdMsg.leddata = &cmdMsgLedData; 
+    cmdMsg.todevindex = ledPtr->mLocDevIndex;
+    cmdMsg.toctlindex = ledPtr->mLocCtlIndex;
+    cmdMsg.fromdevindex = NULLDEV;
+    cmdMsg.fromctlindex = NULLDEV;
     ledPtr->processCommand(cmdMsg); 
     rmtLedPtr->processCommand(cmdMsg);
 
