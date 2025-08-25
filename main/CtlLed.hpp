@@ -46,6 +46,9 @@ private:
     std::shared_ptr<CtlMgr> mCtlMgrPtr = std::make_shared<CtlMgr>(mCtlPtr);
     // std::shared_ptr<CtlMgr> mCtlMgrPtr = std::make_shared<CtlMgr>(CtlMgr(mCtlPtr));
     // std::shared_ptr<Led> mLedPtr    = std::make_shared<Led>("LED001", LEDVER); 
+    esp_err_t cbOverrideLoc_RspStatus(AATCommandMessage &cmdMsg); 
+    esp_err_t cbOverrideRmt_RspStatus(AATCommandMessage &cmdMsg); 
+
 public: 
     CtlLed(); 
     esp_err_t ctlled_init(); 

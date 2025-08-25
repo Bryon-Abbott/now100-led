@@ -12,14 +12,13 @@
 
 #ifdef __cpp_exceptions
 namespace aat {
-static const char *TAG = "CTLLED";
+static const char *TAG = "CtlLed";
 static const int VERSION = 1.0; 
 
 CtlLed::CtlLed() 
 {
-    ESP_LOGI(TAG, "CtlLed(): Construct CtlrLed");    
+    ESP_LOGI(TAG, "CtlLed(): Construct - Name: %s", mCtlPtr->getName().c_str());    
     mCtlPtr->setLocal(true); 
-    //ESP_LOGD(TAG, "T(000):CtlLed(): 1 (%p)MsgMgr->desAddr: %p", &(mCtlMgrPtr->mCmdMgr.mMsgMgr), mCtlMgrPtr->mCmdMgr.mMsgMgr.m_send_param->dstAddr);
 }
 
 esp_err_t CtlLed::ctlled_init() 
@@ -46,22 +45,36 @@ esp_err_t CtlLed::ctlled_configure() {
 
     ESP_LOGI(TAG, "ledbut_configure(): Create Leds/Buttons on  - %s", mCtlPtr->isLocal() ? "Local" : "Remote");    
 
+    // Register OVerride Callbacks
+    // auto scb = std::bind(&CtlLed::cbOverrideLoc_RspStatus, this, std::placeholders::_1);
     for (int i=0; i < LEDCOUNT; i++) 
     {
+        ESP_LOGI(TAG, "ledbut_configure(): Create Led Name(%s) Pin(%d)", ledArray[i].c_str(), pinArray[i]);
         std::shared_ptr<Led> ledPtr = std::make_shared<Led>(ledArray[i], LEDVER); 
         mCtlMgrPtr->addDevice(ledPtr);
         ledPtr->mLocCtlIndex = mCtlPtr->mLocCtlIndex; 
         ledPtr->mLocDevIndex = mCtlMgrPtr->getDeviceCount()-1; 
+        // Set Rmt Indexes = Loc Indexes indicating a Local Instance
+        // ToDO: Indexes should be configured in LED or CTLMGR?
+        ledPtr->mRmtCtlIndex = ledPtr->mLocCtlIndex; 
+        ledPtr->mRmtDevIndex = ledPtr->mLocDevIndex; 
+
         ledPtr->mPinNum = pinArray[i]; 
         ledPtr->mVersion = LEDVER;
         ledPtr->mStatus = 99;  // ToDo: Remove this.
         ledPtr->setCtlMgrPtr(mCtlMgrPtr);
-        ESP_LOGI(TAG, "ledbut_configure(): Create Led Name(%s) Pin(%d) Loc(%d/%d) Rmt(%d/%d)", 
+
+        // ESP_LOGI(TAG, "ctlled_configure(): Register Override"); 
+        // ledPtr->deviceUnregister_cb(AAT__COMMAND_MESSAGE__COMMAND_NUMBER__RSPSTATUS); // Unregister Default Callback
+        // ledPtr->deviceRegister_cb(AAT__COMMAND_MESSAGE__COMMAND_NUMBER__RSPSTATUS, scb); // Register Override Callback.
+        ESP_LOGI(TAG, "ledled_configure(): Create Led Name(%s) Pin(%d) Loc(%03d/%03d) Rmt(%03d/%03d)", 
             ledArray[i].c_str(), pinArray[i], 
             ledPtr->mLocCtlIndex, ledPtr->mLocDevIndex, 
             ledPtr->mRmtCtlIndex, ledPtr->mRmtDevIndex
         );
     }
+
+    mCtlMgrPtr->printDevices(); 
     ESP_LOGI(TAG, "ledbut_configure(): Configure Complete... ");
     return(ESP_OK);
 }
@@ -84,25 +97,38 @@ esp_err_t CtlLed::ctlled_cmdloop()
     
     mCtlMgrPtr->printDevices(); 
 
-    std::shared_ptr<Device> devPtr = mCtlMgrPtr->getDevice(1); // Get Local LED @ 1
-    std::shared_ptr<Led> ledPtr = dynamic_pointer_cast<Led>(devPtr);  
-    if (ledPtr == nullptr) {
+    std::shared_ptr<Device> devPtr = mCtlMgrPtr->getDevice(PRIMARY_CTL_INDEX); // Get Primary Controller
+    std::shared_ptr<Ctl> primaryCtlPtr = dynamic_pointer_cast<Ctl>(devPtr);  
+    if (primaryCtlPtr == nullptr) {
+        ESP_LOGE(TAG, "ctlled_cmdloop(): Primary CTL is NULL"); 
+        return ESP_FAIL;
+    } else {
+        ESP_LOGI(TAG, "ctlled_cmdloop(): Primary CTL is %s, Loc(%05lu:%03d/%03d) Rmt(%03d/%03d)", 
+            primaryCtlPtr->getName().c_str(), primaryCtlPtr->mCtlUid, 
+            primaryCtlPtr->mLocCtlIndex, primaryCtlPtr->mLocDevIndex, 
+            primaryCtlPtr->mRmtCtlIndex, primaryCtlPtr->mRmtDevIndex
+        ); 
+    }
+    devPtr = mCtlMgrPtr->getDevice(1); // Get Local LED @ 1
+    std::shared_ptr<Led> locLedPtr = dynamic_pointer_cast<Led>(devPtr);  
+    if (locLedPtr == nullptr) {
         ESP_LOGE(TAG, "ctlled_cmdloop(): Local Led is NULL"); 
         return ESP_FAIL;
     } else {
         ESP_LOGI(TAG, "ctlled_cmdloop(): Local Led is %s, Loc(%d/%d) Rmt(%d/%d)", 
-            ledPtr->getName().c_str(), 
-            ledPtr->mLocCtlIndex, ledPtr->mLocDevIndex, 
-            ledPtr->mRmtCtlIndex, ledPtr->mRmtDevIndex
+            locLedPtr->getName().c_str(), 
+            locLedPtr->mLocCtlIndex, locLedPtr->mLocDevIndex, 
+            locLedPtr->mRmtCtlIndex, locLedPtr->mRmtDevIndex
         ); 
     }
-    devPtr = mCtlMgrPtr->getDevice(2); // GetRemote Controller 2 
-    std::shared_ptr<Ctl> toCtlPtr = dynamic_pointer_cast<Ctl>(devPtr);  
-    if (toCtlPtr == nullptr) {
+
+    devPtr = mCtlMgrPtr->getDevice(2); // Get Remote Controller @ 2 
+    std::shared_ptr<Ctl> remoteCtlPtr = dynamic_pointer_cast<Ctl>(devPtr);  
+    if (remoteCtlPtr == nullptr) {
         ESP_LOGE(TAG, "ctlled_cmdloop(): Remote Controller is NULL?"); 
         return ESP_FAIL;
     }    
-    toCtlPtr->requestDevices(); 
+    remoteCtlPtr->requestDevices(); 
     vTaskDelay(1000 / portTICK_PERIOD_MS);  // Wait a second 
     mCtlMgrPtr->printDevices(); 
     // vTaskDelay(10000 / portTICK_PERIOD_MS);  // Wait a second 
@@ -119,43 +145,86 @@ esp_err_t CtlLed::ctlled_cmdloop()
         ); 
     }
 
+    // Config Local and Remote LED
     AATCommandMessage__LedData cmdMsgLedData = AAT__COMMAND_MESSAGE__LED_DATA__INIT;
-    cmdMsgLedData.ledname = (char *)ledPtr->getName().c_str();
-    cmdMsgLedData.ledpinnum = ledPtr->mPinNum; 
-    cmdMsgLedData.ledversion = ledPtr->mVersion; 
+    cmdMsgLedData.ledname = (char *)locLedPtr->getName().c_str();
+    cmdMsgLedData.ledpinnum = locLedPtr->mPinNum; 
+    cmdMsgLedData.ledversion = locLedPtr->mVersion; 
     cmdMsgLedData.ledactivelevel = false;
     cmdMsgLedData.ledblinktype = BLINK_ON;
     AATCommandMessage cmdMsg = AAT__COMMAND_MESSAGE__INIT;
     cmdMsg.devtype = AAT__COMMAND_MESSAGE__DEVICE_TYPE__LED;
-    cmdMsg.todevindex = ledPtr->mLocDevIndex;
-    cmdMsg.toctlindex = ledPtr->mLocCtlIndex;
-    cmdMsg.fromdevindex = NULLDEV;
-    cmdMsg.fromctlindex = NULLDEV;
-
-    // Config Local and Remote LED
-    cmdMsg.seqnum = 0; 
+    cmdMsg.toctluid = primaryCtlPtr->mCtlUid; 
+    cmdMsg.todevindex = locLedPtr->mRmtDevIndex;
+    cmdMsg.toctlindex = locLedPtr->mRmtCtlIndex;
+    cmdMsg.fromctluid = primaryCtlPtr->mCtlUid; 
+    cmdMsg.fromdevindex = locLedPtr->mLocDevIndex;
+    cmdMsg.fromctlindex = locLedPtr->mLocDevIndex;
     cmdMsg.cmdnum = AAT__COMMAND_MESSAGE__COMMAND_NUMBER__CONFIG; 
     cmdMsg.command_data_case = AAT__COMMAND_MESSAGE__COMMAND_DATA_LED_DATA;
     cmdMsg.leddata = &cmdMsgLedData; 
-    ledPtr->processCommand(cmdMsg); 
     cmdMsg.seqnum = 0; 
-    rmtLedPtr->processCommand(cmdMsg); 
+    ESP_LOGW(TAG, "ctlled_cmdloop(): Send Config - Local"); 
+    locLedPtr->processCommand(cmdMsg); 
+        vTaskDelay(1000 / portTICK_PERIOD_MS);
 
-    // Check Status of Local and Remote LED
+    cmdMsg.toctluid = remoteCtlPtr->mCtlUid; 
+    cmdMsg.todevindex = rmtLedPtr->mRmtDevIndex;
+    cmdMsg.toctlindex = rmtLedPtr->mRmtCtlIndex;
+    cmdMsg.fromctluid = primaryCtlPtr->mCtlUid; 
+    cmdMsg.fromdevindex = rmtLedPtr->mLocDevIndex;
+    cmdMsg.fromctlindex = rmtLedPtr->mLocCtlIndex;
+    cmdMsg.seqnum = 0; 
+    ESP_LOGW(TAG, "ctlled_cmdloop(): Send Config - Remote"); 
+    rmtLedPtr->processCommand(cmdMsg); 
+        vTaskDelay(1000 / portTICK_PERIOD_MS);
+
+    // // Check Status of Local and Remote LED
+    cmdMsg.seqnum = 0; 
     cmdMsg.cmdnum = AAT__COMMAND_MESSAGE__COMMAND_NUMBER__GETSTATUS; 
     cmdMsg.command_data_case = AAT__COMMAND_MESSAGE__COMMAND_DATA_LED_DATA;
-    // cmdMsg.leddata = &cmdMsgLedData; 
-    cmdMsg.todevindex = ledPtr->mLocDevIndex;
-    cmdMsg.toctlindex = ledPtr->mLocCtlIndex;
-    cmdMsg.fromdevindex = NULLDEV;
-    cmdMsg.fromctlindex = NULLDEV;
-    ledPtr->processCommand(cmdMsg); 
-    rmtLedPtr->processCommand(cmdMsg);
+    // cmdMsg.toctluid = primaryCtlPtr->mCtlUid; 
+    // cmdMsg.todevindex = locLedPtr->mRmtDevIndex;
+    // cmdMsg.toctlindex = locLedPtr->mRmtCtlIndex;
+    // cmdMsg.fromctluid = primaryCtlPtr->mCtlUid; 
+    // cmdMsg.fromdevindex = locLedPtr->mLocDevIndex;
+    // cmdMsg.fromctlindex = locLedPtr->mLocCtlIndex;
+    ESP_LOGW(TAG, "ctlled_cmdloop(): Send GetStatus - Local"); 
+    locLedPtr->initCommand(cmdMsg);
+    locLedPtr->processCommand(cmdMsg); 
+        vTaskDelay(1000 / portTICK_PERIOD_MS);
 
-    // cmdMsg.cmdnum = AAT__COMMAND_MESSAGE__COMMAND_NUMBER__ON; 
-    // cmdMsgLedData.ledblinktype = BLINK_ON;
-    // ledPtr->processCommand(cmdMsg); 
-    // rmtLedPtr->processCommand(cmdMsg); 
+    cmdMsg.seqnum = 0; 
+    cmdMsg.cmdnum = AAT__COMMAND_MESSAGE__COMMAND_NUMBER__GETSTATUS; 
+    cmdMsg.command_data_case = AAT__COMMAND_MESSAGE__COMMAND_DATA_LED_DATA;
+    // cmdMsg.toctluid = remoteCtlPtr->mCtlUid; 
+    // cmdMsg.todevindex = rmtLedPtr->mRmtDevIndex;
+    // cmdMsg.toctlindex = rmtLedPtr->mRmtCtlIndex;
+    // cmdMsg.fromctluid = primaryCtlPtr->mCtlUid; 
+    // cmdMsg.fromdevindex = rmtLedPtr->mLocDevIndex;
+    // cmdMsg.fromctlindex = rmtLedPtr->mLocCtlIndex;
+    ESP_LOGW(TAG, "ctlled_cmdloop(): Send GetStatus - Remote"); 
+    rmtLedPtr->initCommand(cmdMsg);
+    rmtLedPtr->processCommand(cmdMsg);
+        vTaskDelay(1000 / portTICK_PERIOD_MS);
+
+    cmdMsg.cmdnum = AAT__COMMAND_MESSAGE__COMMAND_NUMBER__ON; 
+    cmdMsgLedData.ledblinktype = BLINK_ON;
+    ESP_LOGW(TAG, "ctlled_cmdloop(): Send ON command - Local"); 
+    // vTaskDelay(5000 / portTICK_PERIOD_MS);
+    cmdMsg.todevindex = locLedPtr->mRmtDevIndex;
+    cmdMsg.toctlindex = locLedPtr->mRmtCtlIndex;
+    cmdMsg.fromdevindex = locLedPtr->mLocDevIndex;
+    cmdMsg.fromctlindex = locLedPtr->mLocCtlIndex;
+    locLedPtr->processCommand(cmdMsg); 
+        vTaskDelay(1000 / portTICK_PERIOD_MS);
+    ESP_LOGW(TAG, "ctlled_cmdloop(): Send ON command - Remote"); 
+    cmdMsg.todevindex = rmtLedPtr->mRmtDevIndex;
+    cmdMsg.toctlindex = rmtLedPtr->mRmtCtlIndex;
+    cmdMsg.fromdevindex = rmtLedPtr->mLocDevIndex;
+    cmdMsg.fromctlindex = rmtLedPtr->mLocCtlIndex;
+    rmtLedPtr->processCommand(cmdMsg); 
+        vTaskDelay(1000 / portTICK_PERIOD_MS);
 
     ESP_LOGI(TAG, "ctlled_cmdloop(): Looping ... (infinate)");
 //    while (1) {
@@ -163,7 +232,7 @@ esp_err_t CtlLed::ctlled_cmdloop()
         for (int i = BLINK_SLOW; i <= BLINK_FAST; i++) {
             cmdMsg.cmdnum = AAT__COMMAND_MESSAGE__COMMAND_NUMBER__ON; 
             cmdMsgLedData.ledblinktype = i;
-            ledPtr->processCommand(cmdMsg); 
+            locLedPtr->processCommand(cmdMsg); 
             rmtLedPtr->processCommand(cmdMsg); 
             // led_indicator_start(aa_led_handle, i);
             ESP_LOGI(TAG, "start blink - 5 Sec: Type: %d", i);
@@ -171,12 +240,12 @@ esp_err_t CtlLed::ctlled_cmdloop()
             vTaskDelay(5000 / portTICK_PERIOD_MS);
             cmdMsg.cmdnum = AAT__COMMAND_MESSAGE__COMMAND_NUMBER__OFF; 
             cmdMsgLedData.ledblinktype = i;  // Turn off current blink type.
-            ledPtr->processCommand(cmdMsg); 
+            locLedPtr->processCommand(cmdMsg); 
             rmtLedPtr->processCommand(cmdMsg); 
             // led_indicator_stop(aa_led_handle, i);
             cmdMsg.cmdnum = AAT__COMMAND_MESSAGE__COMMAND_NUMBER__OFF; 
             cmdMsgLedData.ledblinktype = BLINK_OFF;
-            ledPtr->processCommand(cmdMsg); 
+            locLedPtr->processCommand(cmdMsg); 
             rmtLedPtr->processCommand(cmdMsg); 
             ESP_LOGI(TAG, "stop blink: 5 Sec: Type:%d", i);
             vTaskDelay(5000 / portTICK_PERIOD_MS);
@@ -184,6 +253,25 @@ esp_err_t CtlLed::ctlled_cmdloop()
     }
 
     return(ESP_OK);
+}
+// =============
+// Override Callbacks
+// RspStatus 
+esp_err_t CtlLed::cbOverrideLoc_RspStatus(AATCommandMessage &cmdMsg) { 
+    AATCommandMessage__LedData *cmdMsgLedDataPtr;
+    cmdMsgLedDataPtr = cmdMsg.leddata; 
+
+    ESP_LOGI(TAG, "T(??\?):cbOverrideLoc_RspStatus(): LED Get Status Callback: Dev(%s) %ld/%ld", 
+        cmdMsgLedDataPtr->ledname, cmdMsgLedDataPtr->ledstatus, cmdMsgLedDataPtr->ledblinktype);
+    return ESP_OK;
+}
+esp_err_t CtlLed::cbOverrideRmt_RspStatus(AATCommandMessage &cmdMsg) { 
+    AATCommandMessage__LedData *cmdMsgLedDataPtr;
+    cmdMsgLedDataPtr = cmdMsg.leddata; 
+
+    ESP_LOGI(TAG, "T(??\?):cbOverrideLoc_RspStatus(): LED Get Status Callback: Dev(%s) %ld/%ld", 
+        cmdMsgLedDataPtr->ledname, cmdMsgLedDataPtr->ledstatus, cmdMsgLedDataPtr->ledblinktype);
+    return ESP_OK;
 }
 
 }  // namespace aat
