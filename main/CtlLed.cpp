@@ -154,55 +154,31 @@ esp_err_t CtlLed::ctlled_cmdloop()
     cmdMsgLedData.ledblinktype = BLINK_ON;
     AATCommandMessage cmdMsg = AAT__COMMAND_MESSAGE__INIT;
     cmdMsg.devtype = AAT__COMMAND_MESSAGE__DEVICE_TYPE__LED;
-    cmdMsg.toctluid = primaryCtlPtr->mCtlUid; 
-    cmdMsg.todevindex = locLedPtr->mRmtDevIndex;
-    cmdMsg.toctlindex = locLedPtr->mRmtCtlIndex;
-    cmdMsg.fromctluid = primaryCtlPtr->mCtlUid; 
-    cmdMsg.fromdevindex = locLedPtr->mLocDevIndex;
-    cmdMsg.fromctlindex = locLedPtr->mLocDevIndex;
     cmdMsg.cmdnum = AAT__COMMAND_MESSAGE__COMMAND_NUMBER__CONFIG; 
     cmdMsg.command_data_case = AAT__COMMAND_MESSAGE__COMMAND_DATA_LED_DATA;
     cmdMsg.leddata = &cmdMsgLedData; 
     cmdMsg.seqnum = 0; 
     ESP_LOGW(TAG, "ctlled_cmdloop(): Send Config - Local"); 
-    locLedPtr->processCommand(cmdMsg); 
-        vTaskDelay(1000 / portTICK_PERIOD_MS);
-
-    cmdMsg.toctluid = remoteCtlPtr->mCtlUid; 
-    cmdMsg.todevindex = rmtLedPtr->mRmtDevIndex;
-    cmdMsg.toctlindex = rmtLedPtr->mRmtCtlIndex;
-    cmdMsg.fromctluid = primaryCtlPtr->mCtlUid; 
-    cmdMsg.fromdevindex = rmtLedPtr->mLocDevIndex;
-    cmdMsg.fromctlindex = rmtLedPtr->mLocCtlIndex;
-    cmdMsg.seqnum = 0; 
-    ESP_LOGW(TAG, "ctlled_cmdloop(): Send Config - Remote"); 
-    rmtLedPtr->processCommand(cmdMsg); 
-        vTaskDelay(1000 / portTICK_PERIOD_MS);
-
-    // // Check Status of Local and Remote LED
-    cmdMsg.seqnum = 0; 
-    cmdMsg.cmdnum = AAT__COMMAND_MESSAGE__COMMAND_NUMBER__GETSTATUS; 
-    cmdMsg.command_data_case = AAT__COMMAND_MESSAGE__COMMAND_DATA_LED_DATA;
-    // cmdMsg.toctluid = primaryCtlPtr->mCtlUid; 
-    // cmdMsg.todevindex = locLedPtr->mRmtDevIndex;
-    // cmdMsg.toctlindex = locLedPtr->mRmtCtlIndex;
-    // cmdMsg.fromctluid = primaryCtlPtr->mCtlUid; 
-    // cmdMsg.fromdevindex = locLedPtr->mLocDevIndex;
-    // cmdMsg.fromctlindex = locLedPtr->mLocCtlIndex;
-    ESP_LOGW(TAG, "ctlled_cmdloop(): Send GetStatus - Local"); 
     locLedPtr->initCommand(cmdMsg);
     locLedPtr->processCommand(cmdMsg); 
         vTaskDelay(1000 / portTICK_PERIOD_MS);
 
     cmdMsg.seqnum = 0; 
+    ESP_LOGW(TAG, "ctlled_cmdloop(): Send Config - Remote"); 
+    rmtLedPtr->initCommand(cmdMsg);
+    rmtLedPtr->processCommand(cmdMsg); 
+        vTaskDelay(1000 / portTICK_PERIOD_MS);
+
+    // // Check Status of Local and Remote LED
     cmdMsg.cmdnum = AAT__COMMAND_MESSAGE__COMMAND_NUMBER__GETSTATUS; 
     cmdMsg.command_data_case = AAT__COMMAND_MESSAGE__COMMAND_DATA_LED_DATA;
-    // cmdMsg.toctluid = remoteCtlPtr->mCtlUid; 
-    // cmdMsg.todevindex = rmtLedPtr->mRmtDevIndex;
-    // cmdMsg.toctlindex = rmtLedPtr->mRmtCtlIndex;
-    // cmdMsg.fromctluid = primaryCtlPtr->mCtlUid; 
-    // cmdMsg.fromdevindex = rmtLedPtr->mLocDevIndex;
-    // cmdMsg.fromctlindex = rmtLedPtr->mLocCtlIndex;
+    ESP_LOGW(TAG, "ctlled_cmdloop(): Send GetStatus - Local"); 
+    locLedPtr->initCommand(cmdMsg);
+    locLedPtr->processCommand(cmdMsg); 
+        vTaskDelay(1000 / portTICK_PERIOD_MS);
+
+    cmdMsg.cmdnum = AAT__COMMAND_MESSAGE__COMMAND_NUMBER__GETSTATUS; 
+    cmdMsg.command_data_case = AAT__COMMAND_MESSAGE__COMMAND_DATA_LED_DATA;
     ESP_LOGW(TAG, "ctlled_cmdloop(): Send GetStatus - Remote"); 
     rmtLedPtr->initCommand(cmdMsg);
     rmtLedPtr->processCommand(cmdMsg);
@@ -211,18 +187,24 @@ esp_err_t CtlLed::ctlled_cmdloop()
     cmdMsg.cmdnum = AAT__COMMAND_MESSAGE__COMMAND_NUMBER__ON; 
     cmdMsgLedData.ledblinktype = BLINK_ON;
     ESP_LOGW(TAG, "ctlled_cmdloop(): Send ON command - Local"); 
-    // vTaskDelay(5000 / portTICK_PERIOD_MS);
-    cmdMsg.todevindex = locLedPtr->mRmtDevIndex;
-    cmdMsg.toctlindex = locLedPtr->mRmtCtlIndex;
-    cmdMsg.fromdevindex = locLedPtr->mLocDevIndex;
-    cmdMsg.fromctlindex = locLedPtr->mLocCtlIndex;
+    locLedPtr->initCommand(cmdMsg);
     locLedPtr->processCommand(cmdMsg); 
         vTaskDelay(1000 / portTICK_PERIOD_MS);
+
     ESP_LOGW(TAG, "ctlled_cmdloop(): Send ON command - Remote"); 
-    cmdMsg.todevindex = rmtLedPtr->mRmtDevIndex;
-    cmdMsg.toctlindex = rmtLedPtr->mRmtCtlIndex;
-    cmdMsg.fromdevindex = rmtLedPtr->mLocDevIndex;
-    cmdMsg.fromctlindex = rmtLedPtr->mLocCtlIndex;
+    rmtLedPtr->initCommand(cmdMsg);
+    rmtLedPtr->processCommand(cmdMsg); 
+        vTaskDelay(1000 / portTICK_PERIOD_MS);
+
+    cmdMsg.cmdnum = AAT__COMMAND_MESSAGE__COMMAND_NUMBER__OFF; 
+    cmdMsgLedData.ledblinktype = BLINK_ON;
+    ESP_LOGW(TAG, "ctlled_cmdloop(): Send OFF command - Local"); 
+    locLedPtr->initCommand(cmdMsg);
+    locLedPtr->processCommand(cmdMsg); 
+        vTaskDelay(1000 / portTICK_PERIOD_MS);
+
+    ESP_LOGW(TAG, "ctlled_cmdloop(): Send OFF command - Remote"); 
+    rmtLedPtr->initCommand(cmdMsg);
     rmtLedPtr->processCommand(cmdMsg); 
         vTaskDelay(1000 / portTICK_PERIOD_MS);
 
@@ -232,25 +214,42 @@ esp_err_t CtlLed::ctlled_cmdloop()
         for (int i = BLINK_SLOW; i <= BLINK_FAST; i++) {
             cmdMsg.cmdnum = AAT__COMMAND_MESSAGE__COMMAND_NUMBER__ON; 
             cmdMsgLedData.ledblinktype = i;
+            locLedPtr->initCommand(cmdMsg);
             locLedPtr->processCommand(cmdMsg); 
+            rmtLedPtr->initCommand(cmdMsg);
             rmtLedPtr->processCommand(cmdMsg); 
             // led_indicator_start(aa_led_handle, i);
             ESP_LOGI(TAG, "start blink - 5 Sec: Type: %d", i);
-
             vTaskDelay(5000 / portTICK_PERIOD_MS);
+
             cmdMsg.cmdnum = AAT__COMMAND_MESSAGE__COMMAND_NUMBER__OFF; 
             cmdMsgLedData.ledblinktype = i;  // Turn off current blink type.
+            locLedPtr->initCommand(cmdMsg);
             locLedPtr->processCommand(cmdMsg); 
+            rmtLedPtr->initCommand(cmdMsg);
             rmtLedPtr->processCommand(cmdMsg); 
             // led_indicator_stop(aa_led_handle, i);
-            cmdMsg.cmdnum = AAT__COMMAND_MESSAGE__COMMAND_NUMBER__OFF; 
-            cmdMsgLedData.ledblinktype = BLINK_OFF;
-            locLedPtr->processCommand(cmdMsg); 
-            rmtLedPtr->processCommand(cmdMsg); 
+            // cmdMsg.cmdnum = AAT__COMMAND_MESSAGE__COMMAND_NUMBER__OFF; 
+            // cmdMsgLedData.ledblinktype = BLINK_OFF;
+            // locLedPtr->initCommand(cmdMsg);
+            // locLedPtr->processCommand(cmdMsg); 
+            // rmtLedPtr->initCommand(cmdMsg);
+            // rmtLedPtr->processCommand(cmdMsg); 
             ESP_LOGI(TAG, "stop blink: 5 Sec: Type:%d", i);
             vTaskDelay(5000 / portTICK_PERIOD_MS);
         }
     }
+    cmdMsg.cmdnum = AAT__COMMAND_MESSAGE__COMMAND_NUMBER__OFF; 
+    cmdMsgLedData.ledblinktype = BLINK_OFF;
+    ESP_LOGW(TAG, "ctlled_cmdloop(): Send OFF command - Local"); 
+    locLedPtr->initCommand(cmdMsg);
+    locLedPtr->processCommand(cmdMsg); 
+        vTaskDelay(1000 / portTICK_PERIOD_MS);
+
+    ESP_LOGW(TAG, "ctlled_cmdloop(): Send OFF command - Remote"); 
+    rmtLedPtr->initCommand(cmdMsg);
+    rmtLedPtr->processCommand(cmdMsg); 
+        vTaskDelay(1000 / portTICK_PERIOD_MS);
 
     return(ESP_OK);
 }
