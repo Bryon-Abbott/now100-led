@@ -146,6 +146,32 @@ esp_err_t CtlLed::ctlled_cmdloop()
     }
 
     // Config Local and Remote LED
+    // AATCommandMessage__LedData cmdMsgLedData = AAT__COMMAND_MESSAGE__LED_DATA__INIT;
+    // cmdMsgLedData.ledname = (char *)locLedPtr->getName().c_str();
+    // cmdMsgLedData.ledpinnum = locLedPtr->mPinNum; 
+    // cmdMsgLedData.ledversion = locLedPtr->mVersion; 
+    // cmdMsgLedData.ledactivelevel = false;
+    // cmdMsgLedData.ledblinktype = BLINK_ON;
+    // AATCommandMessage cmdMsg = AAT__COMMAND_MESSAGE__INIT;
+    // cmdMsg.devtype = AAT__COMMAND_MESSAGE__DEVICE_TYPE__LED;
+    // cmdMsg.cmdnum = AAT__COMMAND_MESSAGE__COMMAND_NUMBER__CONFIG; 
+    // cmdMsg.command_data_case = AAT__COMMAND_MESSAGE__COMMAND_DATA_LED_DATA;
+    // cmdMsg.leddata = &cmdMsgLedData; 
+    // cmdMsg.seqnum = 0; 
+    ESP_LOGW(TAG, "ctlled_cmdloop(): Send Config - Local"); 
+    // locLedPtr->initCommand(cmdMsg);
+    // locLedPtr->processCommand(cmdMsg); 
+    locLedPtr->ledConfig(); 
+        vTaskDelay(1000 / portTICK_PERIOD_MS);
+
+    // cmdMsg.seqnum = 0; 
+    ESP_LOGW(TAG, "ctlled_cmdloop(): Send Config - Remote"); 
+    // rmtLedPtr->initCommand(cmdMsg);
+    // rmtLedPtr->processCommand(cmdMsg); 
+    rmtLedPtr->ledConfig(); 
+        vTaskDelay(1000 / portTICK_PERIOD_MS);
+
+    // Check Status of Local and Remote LED
     AATCommandMessage__LedData cmdMsgLedData = AAT__COMMAND_MESSAGE__LED_DATA__INIT;
     cmdMsgLedData.ledname = (char *)locLedPtr->getName().c_str();
     cmdMsgLedData.ledpinnum = locLedPtr->mPinNum; 
@@ -158,20 +184,7 @@ esp_err_t CtlLed::ctlled_cmdloop()
     cmdMsg.command_data_case = AAT__COMMAND_MESSAGE__COMMAND_DATA_LED_DATA;
     cmdMsg.leddata = &cmdMsgLedData; 
     cmdMsg.seqnum = 0; 
-    ESP_LOGW(TAG, "ctlled_cmdloop(): Send Config - Local"); 
-    locLedPtr->initCommand(cmdMsg);
-    locLedPtr->processCommand(cmdMsg); 
-        vTaskDelay(1000 / portTICK_PERIOD_MS);
-
-    cmdMsg.seqnum = 0; 
-    ESP_LOGW(TAG, "ctlled_cmdloop(): Send Config - Remote"); 
-    rmtLedPtr->initCommand(cmdMsg);
-    rmtLedPtr->processCommand(cmdMsg); 
-        vTaskDelay(1000 / portTICK_PERIOD_MS);
-
-    // // Check Status of Local and Remote LED
     cmdMsg.cmdnum = AAT__COMMAND_MESSAGE__COMMAND_NUMBER__GETSTATUS; 
-    cmdMsg.command_data_case = AAT__COMMAND_MESSAGE__COMMAND_DATA_LED_DATA;
     ESP_LOGW(TAG, "ctlled_cmdloop(): Send GetStatus - Local"); 
     locLedPtr->initCommand(cmdMsg);
     locLedPtr->processCommand(cmdMsg); 
