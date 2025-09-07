@@ -128,7 +128,20 @@ esp_err_t CtlLed::ctlled_cmdloop()
         ESP_LOGE(TAG, "ctlled_cmdloop(): Remote Controller is NULL?"); 
         return ESP_FAIL;
     }    
+    ESP_LOGI(TAG, "ctlled_cmdloop(): Get Remote Devices"); 
     remoteCtlPtr->requestDevices(); 
+    // Connect Message Loop  - 10 Mins
+    for (int i=0; i<10; i++) {
+        vTaskDelay(1000 / portTICK_PERIOD_MS);
+        if (mCtlMgrPtr->getDeviceCount()>3) break; 
+    }
+    if (mCtlMgrPtr->getDeviceCount()>3) {
+        ESP_LOGI(TAG, "ctlled_cmdloop(): Remote Devices Received: %d", mCtlMgrPtr->getDeviceCount()); 
+    } else {
+        ESP_LOGE(TAG, "ctlled_cmdloop(): No Remote Devices Found: %d", mCtlMgrPtr->getDeviceCount());
+        return ESP_FAIL; 
+    }
+
     vTaskDelay(1000 / portTICK_PERIOD_MS);  // Wait a second 
     mCtlMgrPtr->printDevices(); 
     // vTaskDelay(10000 / portTICK_PERIOD_MS);  // Wait a second 
