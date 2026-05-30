@@ -6,7 +6,7 @@ dependencies:
       require: private
       version: '>=4.1'
     source:
-      registry_url: https://components.espressif.com
+      registry_url: https://components.espressif.com/
       type: service
     version: 1.1.1
   espressif/esp-idf-cxx:
@@ -50,11 +50,12 @@ dependencies:
   idf:
     source:
       type: idf
-    version: 5.5.1
+    version: 5.5.4
 direct_dependencies:
+- espressif/cmake_utilities
 - espressif/esp-idf-cxx
 - espressif/led_indicator
 - idf
-manifest_hash: 8eaaf9035f91b273c6159fab360642b267453650af8c5ebc41479b7147f742f9
-target: esp32
+manifest_hash: cf23fc9196c63ee6307cfd5b77bfc8134f3139cb13c4c86173e0132b332f37ae
+target: esp32s3
 version: 2.0.0

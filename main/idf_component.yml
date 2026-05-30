@@ -3,7 +3,7 @@ dependencies:
   espressif/esp-idf-cxx: ^1.0.2-beta
   ## Required IDF version
   idf:
-    version: '>=4.1.0'
+    version: '>=5.5.4'
   # # Put list of dependencies here
   # # For components maintained by Espressif:
   # component: "~1.0.0"
@@ -16,3 +16,5 @@ dependencies:
   #   # All dependencies of `main` are public by default.
   #   public: true
   espressif/led_indicator: ^1.1.1
+  espressif/cmake_utilities: ^1.1.1
+

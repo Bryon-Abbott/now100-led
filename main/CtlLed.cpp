@@ -87,17 +87,23 @@ esp_err_t CtlLed::ctlled_configure() {
 esp_err_t CtlLed::ctlled_cmdloop()
 {
     ESP_LOGI(TAG, "ctlled_cmdloop(): Initiate connect sequence ... Mac(" MACSTR ")", MAC2STR(mCtlPtr->mMacAddr)); 
-    ESP_LOGI(TAG, "ctlled_cmdloop(): Waiting for connect ... "); 
     DELAY(1); 
     // vTaskDelay(1000 / portTICK_PERIOD_MS);
-    mCtlPtr->reqConnect(); 
-    // Connect Message Loop  - 10 Mins
-    for (int i=0; i<600; i++) {
-        vTaskDelay(1000 / portTICK_PERIOD_MS);
-        if (mCtlMgrPtr->isConnected()) break; 
+    esp_err_t rc = mCtlPtr->reqConnect(); 
+    if (rc != ESP_OK) {
+        ESP_LOGE(TAG, "ctlled_cmdloop(): Connect Failed: %s", esp_err_to_name(rc)); 
+        return rc; 
     }
-    ESP_LOGI(TAG, "ctlled_cmdloop(): Connected or exceeded wait time. IsConnected: %s ", 
-        mCtlMgrPtr->isConnected() ? "true" : "false"); 
+    // // Connect Message Loop  - 10 Mins
+    // // If we don't connect in 10 mins, something is wrong.
+    // // Wait for at least one other controller to connect.
+    // int i = 0; 
+    // for (i=0; i<600; i++) {
+    //     vTaskDelay(1000 / portTICK_PERIOD_MS);
+    //     // if (mCtlMgrPtr->isConnected()) break; 
+    //     if (mCtlMgrPtr->getCtlCount()>1) break;  // Connected to at least one other device.
+    // }
+    ESP_LOGI(TAG, "ctlled_cmdloop(): Connected. Controllers(%d)", mCtlMgrPtr->getCtlCount()); 
     
     mCtlMgrPtr->printDevices(); 
 
@@ -126,7 +132,7 @@ esp_err_t CtlLed::ctlled_cmdloop()
         ); 
     }
 
-    devPtr = mCtlMgrPtr->getDevice(2); // Get Remote Controller @ 2 
+    devPtr = mCtlMgrPtr->getDevice(3); // Get Remote Controller @ 3 
     std::shared_ptr<Ctl> remoteCtlPtr = dynamic_pointer_cast<Ctl>(devPtr);  
     if (remoteCtlPtr == nullptr) {
         ESP_LOGE(TAG, "ctlled_cmdloop(): Remote Controller is NULL?"); 
@@ -137,9 +143,9 @@ esp_err_t CtlLed::ctlled_cmdloop()
     // Connect Message Loop  - 10 Mins
     for (int i=0; i<10; i++) {
         vTaskDelay(1000 / portTICK_PERIOD_MS);
-        if (mCtlMgrPtr->getDeviceCount()>3) break; 
+        if (mCtlMgrPtr->getDeviceCount()>5) break; 
     }
-    if (mCtlMgrPtr->getDeviceCount()>3) {
+    if (mCtlMgrPtr->getDeviceCount()>5) {
         ESP_LOGI(TAG, "ctlled_cmdloop(): Remote Devices Received: %d", mCtlMgrPtr->getDeviceCount()); 
     } else {
         ESP_LOGE(TAG, "ctlled_cmdloop(): No Remote Devices Found: %d", mCtlMgrPtr->getDeviceCount());
@@ -150,7 +156,7 @@ esp_err_t CtlLed::ctlled_cmdloop()
     // vTaskDelay(1000 / portTICK_PERIOD_MS);  // Wait a second 
     mCtlMgrPtr->printDevices(); 
     // vTaskDelay(10000 / portTICK_PERIOD_MS);  // Wait a second 
-    devPtr = mCtlMgrPtr->getDevice(3); // Get Local LED @ 1
+    devPtr = mCtlMgrPtr->getDevice(4); // Get Local LED @ 1
     std::shared_ptr<Led> rmtLedPtr = dynamic_pointer_cast<Led>(devPtr);  
     if (rmtLedPtr == nullptr) {
         ESP_LOGE(TAG, "ctlled_cmdloop():Remote Led is NULL"); 
@@ -166,17 +172,22 @@ esp_err_t CtlLed::ctlled_cmdloop()
     // Set Default Bind Callback for ALL commands to Default Message Command.
     // mCtlMgrPtr->commandRegisterBind_cb(*locLedPtr, *rmtLedPtr, AAT__COMMAND_MESSAGE__COMMAND_NUMBER__NULL, nullptr); 
     // Set Default Bind Callback for ALL commands to Forward Command.
+
     mCtlMgrPtr->commandRegisterBind_cb(*locLedPtr, *rmtLedPtr, AAT__COMMAND_MESSAGE__COMMAND_NUMBER__NULL, 
-        std::bind(&CtlMgr::cbDefaultBind_Forward, mCtlMgrPtr, std::placeholders::_1, std::placeholders::_2)); 
-    aat_ctlmgr_bind_cb_t bcbConfig = std::bind(&CtlMgr::cbDefaultBind_Forward, mCtlMgrPtr, std::placeholders::_1, std::placeholders::_2);
+        std::bind(&CtlMgr::cbDefaultBind_Message, mCtlMgrPtr, std::placeholders::_1, std::placeholders::_2)); 
+    // aat_ctlmgr_bind_cb_t bcbConfig1 = std::bind(&CtlMgr::cbDefaultBind_Forward, mCtlMgrPtr, std::placeholders::_1, std::placeholders::_2);
+    // mCtlMgrPtr->commandRegisterBind_cb(*locLedPtr, *rmtLedPtr, AAT__COMMAND_MESSAGE__COMMAND_NUMBER__CONFIG, 
+    //     bcbConfig1); 
+    // mCtlMgrPtr->commandRegisterBind_cb(*locLedPtr, *rmtLedPtr, AAT__COMMAND_MESSAGE__COMMAND_NUMBER__CONFIG, 
+    //     std::bind(&CtlMgr::cbDefaultBind_Forward, mCtlMgrPtr, std::placeholders::_1, std::placeholders::_2)); 
     mCtlMgrPtr->commandRegisterBind_cb(*locLedPtr, *rmtLedPtr, AAT__COMMAND_MESSAGE__COMMAND_NUMBER__CONFIG, 
-        bcbConfig); 
+        std::bind(&CtlMgr::cbDefaultBind_Forward, mCtlMgrPtr, std::placeholders::_1, std::placeholders::_2)); 
     mCtlMgrPtr->commandRegisterBind_cb(*locLedPtr, *rmtLedPtr, AAT__COMMAND_MESSAGE__COMMAND_NUMBER__GETSTATUS, 
         std::bind(&CtlMgr::cbDefaultBind_Message, mCtlMgrPtr, std::placeholders::_1, std::placeholders::_2));
 
-    ESP_LOGW(TAG, "ctlled_cmdloop(): Send Config - Local/Bound"); 
+    ESP_LOGW(TAG, "ctlled_cmdloop(): Send Config - Local/Bound - Start - %s", locLedPtr->getName().c_str()); 
     locLedPtr->ledConfig(); 
-
+    ESP_LOGW(TAG, "ctlled_cmdloop(): Send Config - Local/Bound - End"); 
     // Check Status of Local and Remote LED
     AATCommandMessage__LedData cmdMsgLedData = AAT__COMMAND_MESSAGE__LED_DATA__INIT;
     cmdMsgLedData.ledname = (char *)locLedPtr->getName().c_str();
@@ -190,6 +201,7 @@ esp_err_t CtlLed::ctlled_cmdloop()
     cmdMsg.leddata = &cmdMsgLedData; 
     cmdMsg.seqnum = 0; 
     cmdMsg.cmdnum = AAT__COMMAND_MESSAGE__COMMAND_NUMBER__GETSTATUS; 
+
     ESP_LOGW(TAG, "ctlled_cmdloop(): Send GetStatus - Local/Bound"); 
     locLedPtr->initCommand(cmdMsg);
     mCtlMgrPtr->processCommand(cmdMsg);
@@ -197,14 +209,14 @@ esp_err_t CtlLed::ctlled_cmdloop()
 
     cmdMsg.cmdnum = AAT__COMMAND_MESSAGE__COMMAND_NUMBER__ON; 
     cmdMsgLedData.ledblinktype = BLINK_ON;
-    ESP_LOGW(TAG, "ctlled_cmdloop(): Send ON command - Local/Bind"); 
+    ESP_LOGW(TAG, "ctlled_cmdloop(): Send ON command - Local/Bound"); 
     locLedPtr->initCommand(cmdMsg);
     mCtlMgrPtr->processCommand(cmdMsg); 
         DELAY(1); 
 
     cmdMsg.cmdnum = AAT__COMMAND_MESSAGE__COMMAND_NUMBER__OFF; 
     cmdMsgLedData.ledblinktype = BLINK_ON;
-    ESP_LOGW(TAG, "ctlled_cmdloop(): Send OFF command - Local"); 
+    ESP_LOGW(TAG, "ctlled_cmdloop(): Send OFF command - Local/Bound"); 
     locLedPtr->initCommand(cmdMsg);
     mCtlMgrPtr->processCommand(cmdMsg);
         DELAY(1); 
@@ -228,11 +240,16 @@ esp_err_t CtlLed::ctlled_cmdloop()
     }
     cmdMsg.cmdnum = AAT__COMMAND_MESSAGE__COMMAND_NUMBER__OFF; 
     cmdMsgLedData.ledblinktype = BLINK_OFF;
-    ESP_LOGW(TAG, "ctlled_cmdloop(): Send OFF command - Local"); 
+    ESP_LOGW(TAG, "ctlled_cmdloop(): Send OFF command - Final"); 
     locLedPtr->initCommand(cmdMsg);
     mCtlMgrPtr->processCommand(cmdMsg); 
         DELAY(1); 
-
+    ESP_LOGW(TAG, "ctlled_cmdloop(): Looping ... (forever"); 
+    int i = 0; 
+    while(true) {
+        vTaskDelay(5000 / portTICK_PERIOD_MS);
+        ESP_LOGW(TAG, "ctlled_cmdloop(%d): ...", i++); 
+    }
     return(ESP_OK);
 }
 // =============
