@@ -18,7 +18,8 @@ namespace aat {
 static const char *TAG = "CtlLed";
 static const int VERSION = 1.0; 
 #define DELAY1 1 
-#define DELAY2 10
+#define DELAY2 2
+#define DELAY5 5
 
 CtlLed::CtlLed() 
 {
@@ -88,6 +89,7 @@ esp_err_t CtlLed::ctlled_configure() {
  */
 esp_err_t CtlLed::ctlled_cmdloop()
 {
+    int i = 0; 
     ESP_LOGI(TAG, "ctlled_cmdloop(): Initiate connect sequence ... Mac(" MACSTR ")", MAC2STR(mCtlPtr->mMacAddr)); 
     DELAY(DELAY1); 
     // vTaskDelay(1000 / portTICK_PERIOD_MS);
@@ -120,13 +122,13 @@ esp_err_t CtlLed::ctlled_cmdloop()
     }    
     ESP_LOGW(TAG, "ctlled_cmdloop(): Request Remote Devices (REQDEVS)"); 
     rmtCtlPtr->requestDevices(); 
-    // Connect Message Loop  - 10 Mins
+    // Loop until connected (or 10 Sec)
     for (int i=0; i<10; i++) {
         vTaskDelay(1000 / portTICK_PERIOD_MS);
         if (mCtlMgrPtr->getDeviceCount()>5) break; 
     }
     if (mCtlMgrPtr->getDeviceCount()>5) {
-        ESP_LOGW(TAG, "ctlled_cmdloop(): Request Devices Received: %d, (REQDEV)", mCtlMgrPtr->getDeviceCount()); 
+        ESP_LOGW(TAG, "ctlled_cmdloop(): Request Devices Received: %d, (REQDEVS)", mCtlMgrPtr->getDeviceCount()); 
     } else {
         ESP_LOGE(TAG, "ctlled_cmdloop(): Request Devices Failed - No devices Found: %d", mCtlMgrPtr->getDeviceCount());
         return ESP_FAIL; 
@@ -134,13 +136,6 @@ esp_err_t CtlLed::ctlled_cmdloop()
 
     // Print out Devices. 
     mCtlMgrPtr->printDevices(); 
-    // Break here ... 
-    int i = 0; 
-    ESP_LOGW(TAG, "ctlled_cmdloop(): LOOP HERE ... "); 
-    while(true) {
-        DELAY(DELAY2); 
-        ESP_LOGW(TAG, "ctlled_cmdloop(%d): ...", i++); 
-    }
     // Now do something with the devices ... like send commands or something.
     //
     // Local LED101 - Find and config
@@ -176,7 +171,7 @@ esp_err_t CtlLed::ctlled_cmdloop()
     }
     ESP_LOGW(TAG, "ctlled_cmdloop(): Send Config - Remote Dev(%s)", rmtLedPtr->getName().c_str()); 
     rmtLedPtr->ledConfig(); 
-        DELAY(DELAY2); 
+        // DELAY(DELAY2); 
 
     // Check Status of Local and Remote LED
     AATCommandMessage__LedData cmdMsgLedData = AAT__COMMAND_MESSAGE__LED_DATA__INIT;
@@ -198,27 +193,35 @@ esp_err_t CtlLed::ctlled_cmdloop()
     ESP_LOGW(TAG, "ctlled_cmdloop(): Send GetStatus - Remote"); 
     rmtLedPtr->initCommand(cmdMsg);
     mCtlMgrPtr->processCommand(cmdMsg);
-        DELAY(DELAY2); 
+       // DELAY(DELAY2); 
 
     cmdMsg.cmdnum = AAT__COMMAND_MESSAGE__COMMAND_NUMBER__ON; 
     cmdMsgLedData.ledblinktype = BLINK_ON;
     ESP_LOGW(TAG, "ctlled_cmdloop(): Send ON command - Local"); 
     locLedPtr->initCommand(cmdMsg);
     mCtlMgrPtr->processCommand(cmdMsg); 
-    // ESP_LOGW(TAG, "ctlled_cmdloop(): Send ON command - Remote"); 
-    // rmtLedPtr->initCommand(cmdMsg);
-    // mCtlMgrPtr->processCommand(cmdMsg); 
-        DELAY(DELAY2); 
+    ESP_LOGW(TAG, "ctlled_cmdloop(): Send ON command - Remote"); 
+    rmtLedPtr->initCommand(cmdMsg);
+    mCtlMgrPtr->processCommand(cmdMsg); 
+        DELAY(DELAY5); 
 
     cmdMsg.cmdnum = AAT__COMMAND_MESSAGE__COMMAND_NUMBER__OFF; 
     cmdMsgLedData.ledblinktype = BLINK_ON;
     ESP_LOGW(TAG, "ctlled_cmdloop(): Send OFF command - Local"); 
     locLedPtr->initCommand(cmdMsg);
     mCtlMgrPtr->processCommand(cmdMsg);
-    // ESP_LOGW(TAG, "ctlled_cmdloop(): Send OFF command - Remote"); 
-    // rmtLedPtr->initCommand(cmdMsg);
-    // mCtlMgrPtr->processCommand(cmdMsg);
+    ESP_LOGW(TAG, "ctlled_cmdloop(): Send OFF command - Remote"); 
+    rmtLedPtr->initCommand(cmdMsg);
+    mCtlMgrPtr->processCommand(cmdMsg);
         DELAY(DELAY2); 
+
+    // // Pause here ... 
+    // i = 0; 
+    // ESP_LOGW(TAG, "ctlled_cmdloop(): LOOP HERE ... "); 
+    // while(true) {
+    //     DELAY(DELAY2); 
+    //     ESP_LOGW(TAG, "ctlled_cmdloop(%d): ...", i++); 
+    // }
 
     ESP_LOGI(TAG, "ctlled_cmdloop(): Looping ... (infinate)");
     for (int x = 0; x < 10; x++)  {
@@ -227,18 +230,19 @@ esp_err_t CtlLed::ctlled_cmdloop()
             cmdMsgLedData.ledblinktype = i;
             locLedPtr->initCommand(cmdMsg);
             mCtlMgrPtr->processCommand(cmdMsg); 
-            // rmtLedPtr->initCommand(cmdMsg);
-            // mCtlMgrPtr->processCommand(cmdMsg); 
+            rmtLedPtr->initCommand(cmdMsg);
+            mCtlMgrPtr->processCommand(cmdMsg); 
             ESP_LOGI(TAG, "start blink - 5 Sec: Type: %d", i);
-                DELAY(DELAY2); 
+                DELAY(DELAY5); 
 
             cmdMsg.cmdnum = AAT__COMMAND_MESSAGE__COMMAND_NUMBER__OFF; 
             cmdMsgLedData.ledblinktype = i;  // Turn off current blink type.
             locLedPtr->initCommand(cmdMsg);
             mCtlMgrPtr->processCommand(cmdMsg); 
-            // rmtLedPtr->initCommand(cmdMsg);
-            // mCtlMgrPtr->processCommand(cmdMsg); 
+            rmtLedPtr->initCommand(cmdMsg);
+            mCtlMgrPtr->processCommand(cmdMsg); 
             ESP_LOGI(TAG, "stop blink: 5 Sec: Type:%d", i);
+                DELAY(DELAY2); 
         }
     }
     cmdMsg.cmdnum = AAT__COMMAND_MESSAGE__COMMAND_NUMBER__OFF; 
@@ -246,8 +250,8 @@ esp_err_t CtlLed::ctlled_cmdloop()
     ESP_LOGW(TAG, "ctlled_cmdloop(): Send OFF command - Final"); 
     locLedPtr->initCommand(cmdMsg);
     mCtlMgrPtr->processCommand(cmdMsg); 
-    // rmtLedPtr->initCommand(cmdMsg);
-    // mCtlMgrPtr->processCommand(cmdMsg); 
+    rmtLedPtr->initCommand(cmdMsg);
+    mCtlMgrPtr->processCommand(cmdMsg); 
         DELAY(DELAY2); 
     ESP_LOGW(TAG, "ctlled_cmdloop(): Looping ... (forever)"); 
     i = 0; 
